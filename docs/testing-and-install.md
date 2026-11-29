@@ -2,7 +2,7 @@
 
 ## Bench tests (before going to the dam)
 
-1. **Sensor:** print raw distances. Hold a book at known distances (30, 100, 200 cm) and check within ±2 cm.
+1. **Sensor:** flash [`firmware/tests/ultrasonic_test`](../firmware/tests/ultrasonic_test/ultrasonic_test.ino) to print raw distances. Hold a book at known distances (30, 100, 200 cm) and check within ±2 cm.
 2. **Bucket test:** sensor over a tote of water. Add or remove water and compare the level against a ruler.
 3. **Notehub:** confirm `data.qo` events arrive in the Notehub project.
 4. **Battery:** confirm the `vbat` field looks sane (3.5–4.2 V).

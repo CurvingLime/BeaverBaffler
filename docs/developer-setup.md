@@ -100,6 +100,20 @@ arduino-cli upload --fqbn "$FQBN" firmware/beaver_baffler
 
 If the CLI asks for a port, run `arduino-cli board list` and add `-p <port>`.
 
+### No STM32CubeCLT? Use `dfu-util` instead
+
+`dfu-util` is free, needs no ST account, and works for DFU uploads (`brew install dfu-util` on macOS). Build to a folder, then flash the `.bin`:
+
+```bash
+arduino-cli compile --fqbn "$FQBN" --output-dir build/beaver_baffler firmware/beaver_baffler
+dfu-util -l          # should list "Found DFU: [0483:df11]". If not, redo BOOT + RST
+dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D build/beaver_baffler/beaver_baffler.ino.bin
+```
+
+`dfu-util` sometimes hangs at the very end, after the board has already restarted into the new program. If the board shows up as a new `/dev/cu.usbmodem*` port, the upload worked, and you can stop `dfu-util` with Ctrl+C.
+
+**Tip:** if `ls /dev/cu.usbmodem*` shows `usbmodemNOTE1`, the DIP switch is on `NC`. If it shows `usbmodemCYGN1`, the switch is on `HST`, but the board is still running its program, not the bootloader.
+
 ## 6. Serial monitor (debug output)
 
 After upload, press `RST`. Then:
