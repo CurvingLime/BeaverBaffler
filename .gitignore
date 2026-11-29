@@ -1,0 +1,10 @@
+# Secrets: real Notehub Product UID and site settings. Copy config.example.h.
+firmware/**/config.h
+
+# Build output
+build/
+
+# Local tool/editor files
+.DS_Store
+.claude/settings.local.json
+.vscode/
