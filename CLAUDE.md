@@ -4,7 +4,8 @@ Read this file, then the doc for whatever you're working on:
 
 - [README.md](README.md): what the project is and how it works
 - [docs/hardware.md](docs/hardware.md): parts, wiring, power rules
-- [docs/developer-setup.md](docs/developer-setup.md): tools, build, flash, serial monitor
+- [docs/arduino-ide.md](docs/arduino-ide.md): student step-by-step guide for the Arduino IDE (keep it in sync with developer-setup.md)
+- [docs/developer-setup.md](docs/developer-setup.md): CLI tools, build, flash, serial monitor, CI
 - [docs/software.md](docs/software.md): firmware design, Notecard, cloud
 - [docs/testing-and-install.md](docs/testing-and-install.md): bench tests and field install
 

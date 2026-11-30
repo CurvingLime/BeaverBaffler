@@ -10,7 +10,7 @@
 //   A02YYUW TX  -> RX          A02YYUW RX  -> not connected
 //
 // How to use:
-//   1. Flash this sketch (see docs/developer-setup.md).
+//   1. Flash this sketch (see docs/arduino-ide.md).
 //   2. Open the serial monitor at 115200 baud.
 //   3. Hold a book flat under the sensor at 30, 100 and 200 cm.
 //      The "median" line should be within about 2 cm of the tape measure.

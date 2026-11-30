@@ -2,7 +2,9 @@
 
 How to get a computer ready to build the firmware and put it on the board.
 
-The project builds with the **Arduino CLI** and the **STM32duino** core. The Arduino IDE 2 works too.
+The project builds with the **Arduino CLI** and the **STM32duino** core. This page is the command-line reference, and it's also what the automatic build check (CI) uses.
+
+**Just want to click buttons?** Use the step-by-step [Arduino IDE guide](arduino-ide.md) instead.
 
 ## 1. Install tools
 
@@ -48,12 +50,7 @@ arduino-cli lib list           # Blues Wireless Notecard, OneWire, DallasTempera
 
 ### Using Arduino IDE 2 instead
 
-1. **Settings → Additional boards manager URLs:** add the STM32duino URL above.
-2. **Boards Manager:** install *STM32 MCU based boards*.
-3. **Library Manager:** install *Blues Wireless Notecard*, *OneWire* and *DallasTemperature*.
-4. **Tools → Board → STM32 MCU based boards → Blues boards**, then **Board part number → Cygnet**. The CX uses the same chip as the Cygnet.
-5. **Tools → USB support → CDC (generic 'Serial' supersede U(S)ART)**.
-6. **Tools → Upload method → STM32CubeProgrammer (DFU)**, or **(SWD)** with an STLINK.
+See [arduino-ide.md](arduino-ide.md). It covers the same setup, plus uploading and the Serial Monitor, step by step.
 
 ## 3. Make your config file
 

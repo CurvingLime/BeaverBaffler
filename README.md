@@ -22,7 +22,8 @@ The sensor hangs above the water, pointing straight down, and measures how far a
 | I want to… | Read |
 | --- | --- |
 | Know the parts and how to wire them | [docs/hardware.md](docs/hardware.md) |
-| Set up my computer, build and flash the board | [docs/developer-setup.md](docs/developer-setup.md) |
+| Build and flash the board with the Arduino IDE (easiest) | [docs/arduino-ide.md](docs/arduino-ide.md) |
+| Build and flash from the command line, or set up CI | [docs/developer-setup.md](docs/developer-setup.md) |
 | Understand the code, the Notecard and the dashboard | [docs/software.md](docs/software.md) |
 | Test it and install it at the dam | [docs/testing-and-install.md](docs/testing-and-install.md) |
 | Use Claude Code or another AI assistant | [CLAUDE.md](CLAUDE.md) |
