@@ -76,7 +76,7 @@ Ideas to try later:
 
 ## Cloud setup
 
-1. **Notehub** (notehub.io): create a project to get the Product UID, and claim the device.
+1. **Notehub** (notehub.io): create a project to get the Product UID. The Notecard joins the project by itself on its first sync. Step by step: [notehub.md](notehub.md).
 2. **Route** to a dashboard (Datacake or Ubidots have Blues integrations) or a Google Sheet. Chart `level_cm`, `temp_c` and `vbat`.
 3. **Alerts:** set up email/text rules in the dashboard tool on `alert.qo` events.
 
