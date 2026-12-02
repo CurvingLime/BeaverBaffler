@@ -67,7 +67,15 @@ cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
 | `PRODUCT_UID` | From notehub.io → your project, e.g. `com.gmail.someone:beaver_baffler` |
 | `SENSOR_TO_CREST_CM` | Tape-measured at install: sensor face down to the dam crest |
 | `ALERT_LEVEL_CM` | Level above the crest that triggers an alert (agree it with the city) |
-| `SAMPLE_INTERVAL_MIN` | Default `15` |
+| `ALERT_RESET_CM` | How far the water must drop below `ALERT_LEVEL_CM` before another alert can go out. Default `5` |
+| `SAMPLE_INTERVAL_MIN` | How often to measure. Default `15` (use `1` on the bench) |
+| `SYNC_INTERVAL_MIN` | How often the Notecard uploads saved readings. Default `60` (use `5` on the bench) |
+| `INBOUND_SYNC_MIN` | How often the Notecard checks for messages from the cloud. Default `720` |
+| `USE_PERIODIC_SYNC` | `false` = `continuous` mode (bench), `true` = `periodic` mode (field) |
+| `BATTERY_CONNECTED` | `true` if the LiPo is in the JST jack. `false` on USB only, so no fake battery voltage is sent |
+| `SHOW_NOTECARD_TRAFFIC` | `true` prints every Notecard request and response to the serial monitor |
+
+See [software.md](software.md#timing) for why these timings were picked.
 
 ## 4. Build
 
