@@ -70,7 +70,7 @@ We **never** put `config.h` on GitHub, because it holds our real settings. The `
 1. In Finder (Mac) or File Explorer (Windows), open the `firmware/beaver_baffler` folder.
 2. Copy `config.example.h` and rename the copy to **`config.h`**. Make sure it doesn't end up as `config.h.txt` or `config copy.h`.
 3. Close and reopen the sketch in the Arduino IDE. A new `config.h` tab appears.
-4. Click the `config.h` tab and fill in the settings. [developer-setup.md](developer-setup.md#3-make-your-config-file) explains what each one means.
+4. Click the `config.h` tab and fill in the settings. [developer-setup.md](developer-setup.md#3-make-your-config-file) explains what each one means. To get the `PRODUCT_UID`, follow [notehub.md](notehub.md).
 
 ## 6. Pick the board settings
 

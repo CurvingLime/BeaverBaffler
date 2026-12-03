@@ -15,7 +15,7 @@
 // Notehub
 // ---------------------------------------------------------------------------
 
-// From notehub.io -> your project. Looks like "com.gmail.someone:beaver_baffler".
+// From notehub.io -> your project. Looks like "com.gmail.someone:beaverbaffler".
 // Leave it empty ("") only for a compile test: the data won't reach Notehub.
 #define PRODUCT_UID ""
 

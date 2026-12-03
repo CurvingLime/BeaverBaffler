@@ -64,7 +64,7 @@ cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
 
 | Setting | Meaning |
 | --- | --- |
-| `PRODUCT_UID` | From notehub.io → your project, e.g. `com.gmail.someone:beaver_baffler` |
+| `PRODUCT_UID` | From notehub.io → your project, e.g. `com.gmail.someone:beaverbaffler`. See [notehub.md](notehub.md) |
 | `ALERT_LEVEL_CM` | Level above the crest that triggers an alert (agree it with the city) |
 | `ALERT_RESET_CM` | How far the water must drop below `ALERT_LEVEL_CM` before another alert can go out. Default `5` |
 | `SAMPLE_INTERVAL_MIN` | How often to measure. Default `15` (use `1` on the bench) |
