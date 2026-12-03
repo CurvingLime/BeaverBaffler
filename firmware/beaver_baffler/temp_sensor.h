@@ -9,7 +9,8 @@
 // (-127 is also what the DallasTemperature library uses for "no answer".)
 const float TEMP_READ_FAILED = -127.0;
 
-// Start the 1-Wire bus and look for the probe. Call once in setup().
+// Start the 1-Wire bus and look for the probe. Call it each time the
+// probe has just been powered on.
 void tempSensorBegin();
 
 // Measure the water temperature in degrees C.

@@ -7,12 +7,16 @@
 3. **Temperature:** flash [`firmware/tests/temperature_test`](../firmware/tests/temperature_test/temperature_test.ino) to print the DS18B20 reading every 2 seconds. Room air should read about 18–25 °C. Hold the tip in your hand and it should climb. In a cup of ice water (stirred, wait 1 minute), it should read 0 °C ± 0.5 °C. If it can't find the probe, it prints a wiring checklist.
 4. **Notehub:** confirm `data.qo` events arrive in the Notehub project. See [notehub.md](notehub.md#6-check-that-it-worked).
 5. **Battery:** confirm the `vbat` field looks sane (3.5–4.2 V).
-6. **Solar (optional):** measure the panel's USB-C output in full sun (≤ 5.5 V), plug it in and watch `vbat` rise.
+6. **Power saving:** set `USE_DEEP_SLEEP true`, flash, and check that readings still arrive in Notehub every `SAMPLE_INTERVAL_MIN` with no `err`. If the distance fails after the sensors wake up, make `SENSOR_WARMUP_MS` longer in `beaver_baffler.ino`.
+7. **Over-the-air update:** change something you can see (for example the welcome message in `setup()`), build and send it from Notehub ([developer-setup.md](developer-setup.md#9-over-the-air-update)), and check the Host Firmware tab says **Completed** and the serial monitor shows the change.
+8. **Calibrate from Notehub:** with the bucket at a new level, send a `calibrate.qi` Note (see [Crest calibration](software.md#crest-calibration)) and check that a new `cal.qo` event shows up and `level_cm` goes back to about 0.
+9. **Solar (optional):** measure the panel's USB-C output in full sun (≤ 5.5 V), plug it in and watch `vbat` rise.
 
 ## Field install checklist
 
 - [ ] City approval and mounting location confirmed
-- [ ] Bench tests 1–5 passed
+- [ ] Bench tests 1–8 passed
+- [ ] `config.h` set to field values: `USE_PERIODIC_SYNC true`, `USE_DEEP_SLEEP true`, `POWER_OFF_SENSORS true`
 - [ ] Old crest calibration from bench testing cleared (see [Crest calibration](software.md#crest-calibration)): `{"req":"env.default","name":"crest_cm"}` in the Notecard terminal, and no `crest_cm` left in Notehub
 - [ ] Box powered up for the first time at the dam **while the water is exactly at the crest**, and the `cal.qo` event checked in Notehub
 - [ ] Sensor pointing straight down, with a clear 60° cone (about 1.15 m wide at 1 m height) and no walls, sticks or plants inside it

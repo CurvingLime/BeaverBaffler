@@ -13,9 +13,13 @@
 //                      every SYNC_INTERVAL_MIN minutes, all by itself.
 //                      High-water alerts are sent right away instead.
 //
+// Between readings it saves battery: the sensors are switched off, and
+// (if USE_DEEP_SLEEP is true) the STM32 goes into deep sleep.
+//
 // The settings (timing, alert level, Product UID) are in config.h.
 // Copy config.example.h to config.h first. See docs/software.md.
 
+#include <STM32LowPower.h>   // "STM32duino Low Power" library: deep sleep
 #include "config.h"
 #include "water_reading.h"
 #include "level_sensor.h"
@@ -37,8 +41,11 @@ const float MAX_BATTERY_VOLTS = 4.5;
 // Minutes -> milliseconds, because millis() counts in milliseconds.
 const unsigned long SAMPLE_INTERVAL_MS = (unsigned long)SAMPLE_INTERVAL_MIN * 60UL * 1000UL;
 
-// When we last took a reading (in millis() time).
-unsigned long lastSampleMs = 0;
+// After switching the sensors on, wait this long before reading them.
+// The ultrasonic sensor needs a moment to start up and begin sending.
+// TODO(verify): check the A02YYUW start-up time in the DFRobot datasheet.
+// If the first reading after waking often fails, make this longer.
+const unsigned long SENSOR_WARMUP_MS = 2000;
 
 // true while the water is high and we have already sent an alert.
 // It goes back to false once the water drops ALERT_RESET_CM below the line.
@@ -63,6 +70,10 @@ bool alertActive = false;
 // Distance from the sensor down to the dam crest (cm).
 // CREST_NOT_SAVED until we have calibrated or loaded it.
 float crestCm = CREST_NOT_SAVED;
+
+// true after the team asked (from Notehub) for a new calibration, until
+// one works. Then a failed try is tried again at the next reading.
+bool recalibrateRequested = false;
 
 // For calibration we take several readings a few seconds apart and average
 // them, so one wave or ripple can't spoil the calibration.
@@ -129,6 +140,39 @@ float measureCrestCm() {
 }
 
 
+// Did the team ask for a new calibration from Notehub? (See
+// docs/software.md, "Crest calibration".) If so, forget the old crest so
+// calibrateCrestIfNeeded() measures it again.
+void checkForCalibrateCommand() {
+  if (notecardCalibrateRequested()) {
+    DEBUG_SERIAL.println("Notehub asked for a new crest calibration.");
+    recalibrateRequested = true;
+  }
+
+  if (recalibrateRequested) {
+    crestCm = CREST_NOT_SAVED;
+  }
+}
+
+
+// If a crest_cm variable is set in Notehub, it always wins over the value
+// we just measured. Warn about it, because otherwise the new calibration
+// seems to do nothing.
+void warnIfNotehubOverridesCrest() {
+  float winningCm = notecardGetCrestCm();
+  if (winningCm == CREST_NOT_SAVED) {
+    return;
+  }
+  // Compare with a little room for rounding (we save 1 decimal place).
+  if (winningCm < crestCm - 0.1 || winningCm > crestCm + 0.1) {
+    DEBUG_SERIAL.print("!! Notehub has crest_cm = ");
+    DEBUG_SERIAL.print(winningCm, 1);
+    DEBUG_SERIAL.println(" cm, which wins over the new value.");
+    DEBUG_SERIAL.println("   Delete crest_cm in Notehub to use the new calibration.");
+  }
+}
+
+
 // If we still don't know the crest, calibrate now.
 void calibrateCrestIfNeeded() {
   if (crestCm != CREST_NOT_SAVED) {
@@ -149,10 +193,14 @@ void calibrateCrestIfNeeded() {
   DEBUG_SERIAL.print(crestCm, 1);
   DEBUG_SERIAL.println(" cm");
 
+  recalibrateRequested = false;   // done
+
   if (!notecardSaveCrestCm(crestCm)) {
     // We still use it until the next reboot, and then calibrate again.
     DEBUG_SERIAL.println("!! Could not save the crest distance in the Notecard.");
+    return;
   }
+  warnIfNotehubOverridesCrest();
 }
 
 
@@ -313,15 +361,84 @@ void checkForHighWater(const WaterReading &reading) {
 }
 
 
+// ---------------------------------------------------------------------------
+// Saving battery
+//
+// Both sensors get their power from the CX's 3V3_OUT pin, and the STM32
+// can switch that pin on and off. The ultrasonic sensor uses about 8 mA,
+// which is a lot when it runs all day, so we only switch the sensors on
+// for the few seconds we need them.
+//
+// The Notecard does NOT use 3V3_OUT, so it keeps running (it has to, to
+// upload on its schedule).
+// ---------------------------------------------------------------------------
+
+void sensorsOn() {
+  if (!POWER_OFF_SENSORS) {
+    return;   // they are always on, nothing to do
+  }
+  // ENABLE_3V3_REGULATOR() comes from the Cygnet board files.
+  ENABLE_3V3_REGULATOR();
+  delay(SENSOR_WARMUP_MS);
+
+  // A sensor that was off forgot everything, so start it up again.
+  levelSensorBegin();
+  tempSensorBegin();
+}
+
+
+void sensorsOff() {
+  if (!POWER_OFF_SENSORS) {
+    return;
+  }
+  levelSensorEnd();
+  DISABLE_3V3_REGULATOR();
+}
+
+
+// Wait until it's time for the next reading.
+// busyMs is how long this reading took, so we don't drift later each time.
+void waitForNextSample(unsigned long busyMs) {
+  if (busyMs >= SAMPLE_INTERVAL_MS) {
+    return;   // the reading took longer than the interval: go again now
+  }
+  unsigned long waitMs = SAMPLE_INTERVAL_MS - busyMs;
+
+  if (!USE_DEEP_SLEEP) {
+    // Stay awake. Uses more battery, but the serial monitor keeps working.
+    delay(waitMs);
+    return;
+  }
+
+  DEBUG_SERIAL.print("Deep sleep for ");
+  DEBUG_SERIAL.print(waitMs / 1000);
+  DEBUG_SERIAL.println(" s. (The serial monitor stops working now.)");
+  delay(100);   // give the message time to get out over USB
+
+  // Deep sleep ("STOP" mode): the STM32 stops almost everything and uses
+  // only a few microamps. A timer wakes it up after waitMs, and the
+  // program carries on from here. USB doesn't survive this, which is why
+  // the serial monitor goes quiet.
+  LowPower.deepSleep((uint32_t)waitMs);
+}
+
+
 // Do all three steps once.
 void doOneSample() {
   DEBUG_SERIAL.println();
   DEBUG_SERIAL.println("--- Taking a reading ---");
 
-  loadCrestFromNotecard();                // saved or cloud value, if any
-  calibrateCrestIfNeeded();               // first boot only
+  sensorsOn();
+
+  checkForCalibrateCommand();             // "calibrate again" from Notehub?
+  if (!recalibrateRequested) {
+    loadCrestFromNotecard();              // saved or cloud value, if any
+  }
+  calibrateCrestIfNeeded();               // first boot, or when asked
 
   WaterReading reading = takeReading();   // step 1: get
+  sensorsOff();                           // done with the sensors
+
   printReading(reading);
   saveReading(reading);                   // step 2: save (step 3, send, is automatic)
   checkForHighWater(reading);             // alerts are sent right away
@@ -351,8 +468,16 @@ void setup() {
   DEBUG_SERIAL.print(SYNC_INTERVAL_MIN);
   DEBUG_SERIAL.println(" min.");
 
-  levelSensorBegin();
-  tempSensorBegin();
+  if (USE_DEEP_SLEEP) {
+    LowPower.begin();   // get deep sleep ready
+  }
+
+  // If we switch the sensors on and off, sensorsOn() starts them before
+  // each reading. Otherwise start them once here.
+  if (!POWER_OFF_SENSORS) {
+    levelSensorBegin();
+    tempSensorBegin();
+  }
 
   if (!notecardBegin()) {
     // Keep going anyway: readings may still be saved once the Notecard
@@ -360,22 +485,18 @@ void setup() {
     DEBUG_SERIAL.println("!! Notecard setup had a problem. See the messages above.");
   }
 
-  // Take the first reading right away, so we don't wait 15 minutes to
-  // find out if everything works.
-  doOneSample();
-  lastSampleMs = millis();
+  // loop() takes the first reading right away, so we don't wait
+  // 15 minutes to find out if everything works.
 }
 
 
 void loop() {
-  // Is it time for the next reading?
-  // "millis() - lastSampleMs" still works when millis() rolls over to 0
-  // after about 49 days.
-  if (millis() - lastSampleMs >= SAMPLE_INTERVAL_MS) {
-    lastSampleMs = millis();
-    doOneSample();
-  }
+  // Take a reading, then sleep until the next one. Repeat forever.
+  // (We can't just watch millis() for the time, because millis() stops
+  // counting while the STM32 is in deep sleep.)
+  unsigned long startMs = millis();
+  doOneSample();
+  unsigned long busyMs = millis() - startMs;
 
-  // Nothing else to do yet. Later (the power-saving step), this is where
-  // the board will go to deep sleep until the next reading.
+  waitForNextSample(busyMs);
 }

@@ -52,4 +52,10 @@ float notecardGetCrestCm();
 // Returns false if something failed.
 bool notecardSaveCrestCm(float crestCm);
 
+// Has someone asked (from Notehub) for the crest to be measured again?
+// They do this by adding a Note to the "calibrate.qi" Notefile on the
+// device page in Notehub. Returns true once per Note, and removes the Note
+// so we don't calibrate again and again.
+bool notecardCalibrateRequested();
+
 #endif  // NOTECARD_MANAGER_H

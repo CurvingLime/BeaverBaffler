@@ -66,6 +66,27 @@
 #define USE_PERIODIC_SYNC false
 
 // ---------------------------------------------------------------------------
+// Saving power
+//
+//                      Bench testing     At the dam
+//   USE_DEEP_SLEEP          false            true
+//   POWER_OFF_SENSORS       true             true
+//
+// See docs/software.md, "Saving power".
+// ---------------------------------------------------------------------------
+
+// true  = the STM32 goes into deep sleep between readings. Saves the most
+//         battery, but the USB serial monitor stops after the first reading.
+// false = the STM32 stays awake and waits. Use this while debugging.
+#define USE_DEEP_SLEEP false
+
+// true  = switch the sensors' power (3V3_OUT) off between readings, and on
+//         again a couple of seconds before each reading.
+// false = keep the sensors on all the time. Try this if readings fail
+//         after the sensors wake up.
+#define POWER_OFF_SENSORS true
+
+// ---------------------------------------------------------------------------
 // Battery
 // ---------------------------------------------------------------------------
 

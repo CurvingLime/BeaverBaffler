@@ -25,10 +25,15 @@
 #define DEBUG_SERIAL Serial
 
 // Notefile names. ".qo" means "queue outbound": Notes go from the device
-// up to Notehub.
-const char *DATA_FILE  = "data.qo";
-const char *ALERT_FILE = "alert.qo";
-const char *CAL_FILE   = "cal.qo";
+// up to Notehub. ".qi" means "queue inbound": Notes come DOWN from Notehub
+// to the device.
+const char *DATA_FILE      = "data.qo";
+const char *ALERT_FILE     = "alert.qo";
+const char *CAL_FILE       = "cal.qo";
+const char *CALIBRATE_FILE = "calibrate.qi";   // "please calibrate again"
+// calibrate.qi has no template: the Notecard only allows templates on
+// outbound (.qo) Notefiles. It answers "notefile templates are only
+// allowed on outbound queues" if you try.
 
 // The name of the environment variable that holds the crest distance.
 // Set a variable with this name in Notehub to change it from the cloud.
@@ -170,6 +175,30 @@ static bool createCalTemplate() {
 }
 
 
+// card.dfu: allow over-the-air firmware updates of the STM32.
+//
+// With this turned on, the team can upload a new program to Notehub and
+// the Notecard installs it by itself: it downloads the file, resets the
+// STM32 into its built-in bootloader, writes the new program and restarts
+// it. The STM32's own program doesn't have to help, so even a broken
+// program can be replaced. See docs/software.md, "Over-the-air updates".
+//
+// "altdfu" is the right mode for the Notecarrier CX: its STM32 is wired to
+// the Notecard's special ALT_DFU pins. We send this on every boot. It's
+// harmless to repeat, and it makes sure updates stay switched on.
+static bool enableFirmwareUpdates() {
+  J *req = notecard.newRequest("card.dfu");
+  if (req == NULL) {
+    return false;
+  }
+  JAddStringToObject(req, "name", "stm32");
+  JAddBoolToObject(req, "on", true);
+  JAddStringToObject(req, "mode", "altdfu");
+
+  return sendAndCheck(req, "card.dfu (over-the-air updates)");
+}
+
+
 bool notecardBegin() {
   // Print every request and response to the serial monitor, if turned on.
   if (SHOW_NOTECARD_TRAFFIC) {
@@ -193,6 +222,11 @@ bool notecardBegin() {
   if (!createCalTemplate()) {
     ok = false;
   }
+
+  // If this fails, the box still works. Only remote updates are affected,
+  // so we print the problem (sendAndCheck does that) but keep going.
+  enableFirmwareUpdates();
+
   return ok;
 }
 
@@ -346,4 +380,32 @@ bool notecardSaveCrestCm(float crestCm) {
   bool noted = sendAndCheck(req, "note.add cal.qo");
 
   return saved && noted;
+}
+
+
+// ---------------------------------------------------------------------------
+// The "calibrate again" command from Notehub
+//
+// Environment variables are good for SETTINGS (they stay set). A command
+// like "calibrate now" should happen only ONCE, so Blues recommends an
+// inbound Note instead: the team adds a Note to "calibrate.qi" in Notehub,
+// the Notecard downloads it at its next inbound sync, and we read it AND
+// delete it in one step ("delete": true), so it is only used once.
+// ---------------------------------------------------------------------------
+
+bool notecardCalibrateRequested() {
+  J *req = notecard.newRequest("note.get");
+  if (req == NULL) {
+    return false;
+  }
+  JAddStringToObject(req, "file", CALIBRATE_FILE);
+  JAddBoolToObject(req, "delete", true);   // use it once, then it's gone
+
+  // We don't use sendAndCheck() here, because "no Note waiting" comes back
+  // as an error ({note-noexist}), and that's the normal case. We don't want
+  // to print a scary message every 15 minutes.
+  J *rsp = notecard.requestAndResponse(req);
+  bool requested = !notecard.responseError(rsp);
+  notecard.deleteResponse(rsp);
+  return requested;
 }

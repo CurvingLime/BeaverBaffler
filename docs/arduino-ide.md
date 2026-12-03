@@ -49,6 +49,7 @@ Libraries are code other people wrote that we reuse.
 | **Blues Wireless Notecard** | Talking to the Notecard (the cellular radio) |
 | **OneWire** | The wire protocol the temperature probe uses |
 | **DallasTemperature** | Reading the DS18B20 temperature probe |
+| **STM32duino Low Power** | Deep sleep between readings, to save battery. Click **Install All** so it also installs **STM32duino RTC** |
 
 ## 4. Open a sketch
 
@@ -153,6 +154,7 @@ Do the sensor bench test from [testing-and-install.md](testing-and-install.md):
 | Board is missing from **Tools → Port** | It's in bootloader mode, or it's not plugged in | Press `RST` (without `BOOT`) to run the program |
 | Serial Monitor shows garbage characters | Wrong speed | Set the speed to 115200 baud |
 | Serial Monitor is blank | The program printed before you opened the monitor | Press `RST` |
+| Serial Monitor stops after the first reading | `USE_DEEP_SLEEP` is `true` in `config.h`, and USB doesn't survive deep sleep | Normal at the dam. Set it to `false` while debugging |
 | `config.h: No such file or directory` | You skipped step 5 | Make `config.h` from `config.example.h` |
 | `... .h: No such file or directory` (some other file) | A library isn't installed | Install it in the Library Manager (step 3) |
 | **Blues boards** isn't in the Board menu | The STM32 boards aren't installed, or they're too old | Redo step 2 and check you have version 2.9.0 or newer |
