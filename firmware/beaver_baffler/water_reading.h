@@ -14,10 +14,13 @@ const int ERR_DISTANCE    = 1;   // no good reading from the ultrasonic sensor
 const int ERR_TEMPERATURE = 2;   // no good reading from the DS18B20 probe
 
 struct WaterReading {
-  // Distance from the sensor down to the water, and how high the water is
-  // above the dam crest (negative = below the crest).
+  // Distance from the sensor down to the water.
   bool  distanceOk;
   float distanceCm;
+
+  // How high the water is above the dam crest (negative = below the crest).
+  // We can only work this out if we have a distance AND know the crest.
+  bool  levelOk;
   float levelCm;
 
   // Water temperature.

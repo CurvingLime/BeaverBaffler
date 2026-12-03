@@ -28,6 +28,11 @@
 // up to Notehub.
 const char *DATA_FILE  = "data.qo";
 const char *ALERT_FILE = "alert.qo";
+const char *CAL_FILE   = "cal.qo";
+
+// The name of the environment variable that holds the crest distance.
+// Set a variable with this name in Notehub to change it from the cloud.
+const char *CREST_VARIABLE = "crest_cm";
 
 // How long to keep retrying the very first request after power-up.
 // The Notecard may still be starting up when the STM32 is already running.
@@ -146,6 +151,25 @@ static bool createAlertTemplate() {
 }
 
 
+// note.template for cal.qo (one Note each time the crest is calibrated).
+static bool createCalTemplate() {
+  J *req = notecard.newRequest("note.template");
+  if (req == NULL) {
+    return false;
+  }
+  JAddStringToObject(req, "file", CAL_FILE);
+
+  J *body = JAddObjectToObject(req, "body");
+  if (body == NULL) {
+    JDelete(req);
+    return false;
+  }
+  JAddNumberToObject(body, "crest_cm", TFLOAT32);
+
+  return sendAndCheck(req, "note.template cal.qo");
+}
+
+
 bool notecardBegin() {
   // Print every request and response to the serial monitor, if turned on.
   if (SHOW_NOTECARD_TRAFFIC) {
@@ -164,6 +188,9 @@ bool notecardBegin() {
     ok = false;
   }
   if (!createAlertTemplate()) {
+    ok = false;
+  }
+  if (!createCalTemplate()) {
     ok = false;
   }
   return ok;
@@ -208,8 +235,10 @@ bool notecardSaveReading(const WaterReading &reading) {
   // Only add the values we trust. A missing field on the dashboard means
   // "no reading", which is clearer than a made-up number like -1.
   if (reading.distanceOk) {
+    JAddNumberToObject(body, "dist_cm", reading.distanceCm);
+  }
+  if (reading.levelOk) {
     JAddNumberToObject(body, "level_cm", reading.levelCm);
-    JAddNumberToObject(body, "dist_cm",  reading.distanceCm);
   }
   if (reading.temperatureOk) {
     JAddNumberToObject(body, "temp_c", reading.temperatureC);
@@ -247,4 +276,74 @@ bool notecardSendAlert(float levelCm, float thresholdCm) {
   JAddBoolToObject(req, "sync", true);
 
   return sendAndCheck(req, "note.add alert.qo");
+}
+
+
+// ---------------------------------------------------------------------------
+// The dam crest calibration
+//
+// We keep the crest distance in a Notecard "environment variable" called
+// crest_cm. Environment variables are settings that live in the Notecard's
+// own memory (so they survive power cuts) AND can be changed from Notehub.
+//
+//   - env.default sets OUR value. It is only used if Notehub has no value.
+//   - A crest_cm set in Notehub (on the device, fleet or project) wins over
+//     our value. The Notecard picks it up at its next inbound sync.
+//   - env.get gives back whichever value wins.
+// ---------------------------------------------------------------------------
+
+float notecardGetCrestCm() {
+  J *req = notecard.newRequest("env.get");
+  if (req == NULL) {
+    return CREST_NOT_SAVED;
+  }
+  JAddStringToObject(req, "name", CREST_VARIABLE);
+
+  J *rsp = notecard.requestAndResponse(req);
+  float crestCm = CREST_NOT_SAVED;
+  if (!notecard.responseError(rsp)) {
+    // The value comes back as text, like "183.4". If the variable doesn't
+    // exist yet, the text is empty.
+    const char *text = JGetString(rsp, "text");
+    if (text[0] != '\0') {
+      // atof() turns text into a number. Text that isn't a number gives 0,
+      // which the main program rejects as "not sensible".
+      crestCm = atof(text);
+    }
+  }
+  notecard.deleteResponse(rsp);
+  return crestCm;
+}
+
+
+bool notecardSaveCrestCm(float crestCm) {
+  // Step 1: save it as our default value for crest_cm.
+  // The value must be text, so we turn the number into text with
+  // 1 decimal place, for example 183.4 -> "183.4".
+  String crestText = String(crestCm, 1);
+
+  J *req = notecard.newRequest("env.default");
+  if (req == NULL) {
+    return false;
+  }
+  JAddStringToObject(req, "name", CREST_VARIABLE);
+  JAddStringToObject(req, "text", crestText.c_str());
+  bool saved = sendAndCheck(req, "env.default crest_cm");
+
+  // Step 2: add a Note to cal.qo, so the team can see in Notehub when the
+  // box calibrated itself and what it measured. It goes up at the next sync.
+  req = notecard.newRequest("note.add");
+  if (req == NULL) {
+    return false;
+  }
+  JAddStringToObject(req, "file", CAL_FILE);
+  J *body = JAddObjectToObject(req, "body");
+  if (body == NULL) {
+    JDelete(req);
+    return false;
+  }
+  JAddNumberToObject(body, "crest_cm", crestCm);
+  bool noted = sendAndCheck(req, "note.add cal.qo");
+
+  return saved && noted;
 }

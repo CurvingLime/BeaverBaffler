@@ -3,7 +3,7 @@
 ## Bench tests (before going to the dam)
 
 1. **Sensor:** flash [`firmware/tests/ultrasonic_test`](../firmware/tests/ultrasonic_test/ultrasonic_test.ino) to print raw distances. Hold a book at known distances (30, 100, 200 cm) and check within ±2 cm.
-2. **Bucket test:** sensor over a tote of water. Add or remove water and compare the level against a ruler.
+2. **Bucket test:** sensor over a tote of water. On first boot the main program calibrates: the water level you start with counts as "the crest" (level 0). Add or remove water and check that `level_cm` changes by the same amount as a ruler shows.
 3. **Temperature:** flash [`firmware/tests/temperature_test`](../firmware/tests/temperature_test/temperature_test.ino) to print the DS18B20 reading every 2 seconds. Room air should read about 18–25 °C. Hold the tip in your hand and it should climb. In a cup of ice water (stirred, wait 1 minute), it should read 0 °C ± 0.5 °C. If it can't find the probe, it prints a wiring checklist.
 4. **Notehub:** confirm `data.qo` events arrive in the Notehub project. See [notehub.md](notehub.md#6-check-that-it-worked).
 5. **Battery:** confirm the `vbat` field looks sane (3.5–4.2 V).
@@ -13,7 +13,8 @@
 
 - [ ] City approval and mounting location confirmed
 - [ ] Bench tests 1–5 passed
-- [ ] `SENSOR_TO_CREST_CM` measured with a tape at install and flashed
+- [ ] Old crest calibration from bench testing cleared (see [Crest calibration](software.md#crest-calibration)): `{"req":"env.default","name":"crest_cm"}` in the Notecard terminal, and no `crest_cm` left in Notehub
+- [ ] Box powered up for the first time at the dam **while the water is exactly at the crest**, and the `cal.qo` event checked in Notehub
 - [ ] Sensor pointing straight down, with a clear 60° cone (about 1.15 m wide at 1 m height) and no walls, sticks or plants inside it
 - [ ] At least 30 cm between the sensor and the highest expected water
 - [ ] Glands facing down, drip loops, desiccant in the box, box above the flood line
