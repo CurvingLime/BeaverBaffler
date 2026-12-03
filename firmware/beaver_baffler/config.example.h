@@ -20,12 +20,13 @@
 #define PRODUCT_UID ""
 
 // ---------------------------------------------------------------------------
-// The dam (measure these with a tape measure at install time)
+// The dam
+//
+// There is no crest setting here: the box measures it by itself on its
+// first boot (with the water exactly at the crest) and saves it in the
+// Notecard. To change it later, set "crest_cm" in Notehub.
+// See docs/software.md, "Crest calibration".
 // ---------------------------------------------------------------------------
-
-// Distance from the sensor's face straight down to the top edge (crest) of
-// the dam, in cm. Water level = SENSOR_TO_CREST_CM - measured distance.
-#define SENSOR_TO_CREST_CM 200.0
 
 // Send an alert when the water is this many cm ABOVE the crest.
 // Agree this number with the city.

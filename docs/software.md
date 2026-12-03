@@ -10,7 +10,7 @@ Every 15 minutes (`SAMPLE_INTERVAL_MIN`), and once right after power-up, the boa
 
 1. **Gets** the data:
    - Takes about 10 distance readings and keeps the **median**.
-   - Works out the water level: **level above dam crest (cm) = `SENSOR_TO_CREST_CM` − measured distance (cm)**. A negative value means the water is below the crest.
+   - Works out the water level: **level above dam crest (cm) = crest distance − measured distance (cm)**. A negative value means the water is below the crest. The crest distance is measured automatically (see [Crest calibration](#crest-calibration)).
    - Reads the water temperature.
    - Reads the battery voltage, if `BATTERY_CONNECTED` is `true`.
 2. **Saves** it: adds a Note to `data.qo`. The Notecard stores it in its own flash memory, so it's safe even when there's no cell signal.
@@ -52,6 +52,23 @@ Ideas to try later:
 - Treat readings outside 30–450 cm as invalid. If fewer than 5 readings are valid, the Note leaves out `dist_cm` and `level_cm` and has `err` 1.
 - **Serial port:** the sensor goes to the CX header `RX`/`TX`. Check which `HardwareSerial` object maps to those pins in the STM32duino **Cygnet** variant (`variant_CYGNET.h`). It's probably `Serial1`, but confirm. `Serial` is USB CDC (debug).
 
+## Crest calibration
+
+To turn "distance to the water" into "water level", the program needs the distance from the sensor down to the dam crest. It works this out by itself, so nobody has to hold a tape measure over the water.
+
+1. **First boot:** before the first reading, the program asks the Notecard for `crest_cm`. If there is none, it assumes the water is **exactly at the crest** right now. It takes 5 distance readings 2 s apart, averages them, and that average is the crest distance. It needs at least 3 good readings, or it tries again at the next sample.
+2. **Save:** it stores the value in the Notecard with `env.default` (name `crest_cm`) and adds a Note to `cal.qo` (`{ "crest_cm": 14.1 }`), so the team can see in Notehub when it calibrated and what it measured.
+3. **Later boots:** `env.get crest_cm` returns the saved value, so it doesn't calibrate again. It's kept in the Notecard's flash, so a power cut or a new firmware upload doesn't lose it.
+4. **From the cloud:** set an environment variable `crest_cm` (in cm, like `183.4`) on the device in Notehub. A Notehub value always wins over the device's own `env.default` value. The Notecard downloads it at its next inbound sync (`INBOUND_SYNC_MIN`), and the program checks `crest_cm` before every reading, so no reboot is needed. Values outside 30–450 cm are ignored.
+
+Until the crest is known, Notes have `dist_cm` but no `level_cm`, and no alerts are sent.
+
+**Start over** (for example after bench testing, or if the sensor is moved): the saved value has to be cleared, or the box will keep using it.
+
+- Delete any `crest_cm` variable in Notehub.
+- Clear the device's own value: flip the DIP switch to `NC`, open <https://dev.blues.io/terminal> and send `{"req":"env.default","name":"crest_cm"}` (no `text` deletes it). Flip the switch back to `HST`.
+- Power-cycle the box **while the water is at the crest**.
+
 ## Temperature: DS18B20
 
 - On pin `D5`, using OneWire + DallasTemperature, in °C.
@@ -66,6 +83,7 @@ Ideas to try later:
 - **Templates** (`note.template`): create one for each Notefile before adding Notes. They are sent again on every boot, which is fine because they don't change.
   - `data.qo`: `{ "level_cm": 14.1, "dist_cm": 14.1, "temp_c": 14.1, "vbat": 14.1, "err": 11 }`
   - `alert.qo`: `{ "level_cm": 14.1, "threshold_cm": 14.1 }`
+  - `cal.qo`: `{ "crest_cm": 14.1 }`
 - **Every sample:** `note.add` to `data.qo`, without `sync`, so it waits for the next upload.
   - Any value that couldn't be read is **left out** of the Note.
   - `err` is a sum of flags: `1` = distance failed, `2` = temperature failed, `3` = both.

@@ -38,4 +38,18 @@ bool notecardSaveReading(const WaterReading &reading);
 // without waiting for the next sync. Returns false if it failed.
 bool notecardSendAlert(float levelCm, float thresholdCm);
 
+// notecardGetCrestCm() returns this when no crest distance is saved yet.
+const float CREST_NOT_SAVED = -1.0;
+
+// Get the saved distance from the sensor down to the dam crest (cm).
+// If someone set "crest_cm" in Notehub, that value wins. Otherwise it's
+// the value this box measured on its first boot.
+// Returns CREST_NOT_SAVED if there is none yet (the very first boot).
+float notecardGetCrestCm();
+
+// Save a newly measured crest distance in the Notecard, so later boots
+// use it, and tell the cloud about it (a Note in "cal.qo").
+// Returns false if something failed.
+bool notecardSaveCrestCm(float crestCm);
+
 #endif  // NOTECARD_MANAGER_H

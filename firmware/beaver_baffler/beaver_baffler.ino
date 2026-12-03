@@ -13,7 +13,7 @@
 //                      every SYNC_INTERVAL_MIN minutes, all by itself.
 //                      High-water alerts are sent right away instead.
 //
-// The settings (timing, dam measurements, Product UID) are in config.h.
+// The settings (timing, alert level, Product UID) are in config.h.
 // Copy config.example.h to config.h first. See docs/software.md.
 
 #include "config.h"
@@ -46,6 +46,117 @@ bool alertActive = false;
 
 
 // ---------------------------------------------------------------------------
+// The dam crest (automatic calibration)
+//
+// To turn "distance to the water" into "water level", we need to know the
+// distance from the sensor down to the dam crest. We work it out ourselves:
+//
+//   - FIRST BOOT: we assume the water is exactly at the crest (just
+//     spilling over), so the distance we measure IS the crest distance.
+//     We save it in the Notecard, so later boots reuse it.
+//   - LATER BOOTS: we use the saved value.
+//   - FROM THE CLOUD: if the team sets "crest_cm" in Notehub, the Notecard
+//     downloads it and we use that instead. Good for fixing a bad
+//     calibration without opening the box.
+// ---------------------------------------------------------------------------
+
+// Distance from the sensor down to the dam crest (cm).
+// CREST_NOT_SAVED until we have calibrated or loaded it.
+float crestCm = CREST_NOT_SAVED;
+
+// For calibration we take several readings a few seconds apart and average
+// them, so one wave or ripple can't spoil the calibration.
+const int CALIBRATION_READINGS = 5;
+const int CALIBRATION_READINGS_NEEDED = 3;
+const unsigned long CALIBRATION_GAP_MS = 2000;
+
+// The sensor only works from 30 to 450 cm, so a crest outside that range
+// must be a mistake (for example, a typo in Notehub).
+const float MIN_CREST_CM = 30.0;
+const float MAX_CREST_CM = 450.0;
+
+
+bool isSensibleCrest(float valueCm) {
+  return valueCm >= MIN_CREST_CM && valueCm <= MAX_CREST_CM;
+}
+
+
+// Ask the Notecard for the saved (or cloud) crest value.
+// We do this before every reading, so a new value from Notehub is used
+// as soon as the Notecard has downloaded it. No reboot needed.
+void loadCrestFromNotecard() {
+  float savedCm = notecardGetCrestCm();
+
+  if (savedCm == CREST_NOT_SAVED) {
+    return;   // nothing saved yet
+  }
+
+  if (!isSensibleCrest(savedCm)) {
+    DEBUG_SERIAL.print("!! crest_cm in the Notecard is not sensible: ");
+    DEBUG_SERIAL.print(savedCm, 1);
+    DEBUG_SERIAL.println(" cm. Fix it in Notehub. Ignoring it.");
+    return;
+  }
+
+  if (savedCm != crestCm) {
+    DEBUG_SERIAL.print("Using crest distance: ");
+    DEBUG_SERIAL.print(savedCm, 1);
+    DEBUG_SERIAL.println(" cm");
+  }
+  crestCm = savedCm;
+}
+
+
+// Measure the crest distance. Assumes the water is exactly at the crest.
+// Returns DISTANCE_READ_FAILED if the sensor didn't give enough readings.
+float measureCrestCm() {
+  float total = 0;
+  int goodCount = 0;
+
+  for (int i = 0; i < CALIBRATION_READINGS; i++) {
+    float distanceCm = readDistanceCm();
+    if (distanceCm != DISTANCE_READ_FAILED) {
+      total = total + distanceCm;
+      goodCount++;
+    }
+    delay(CALIBRATION_GAP_MS);
+  }
+
+  if (goodCount < CALIBRATION_READINGS_NEEDED) {
+    return DISTANCE_READ_FAILED;
+  }
+  return total / goodCount;   // the average
+}
+
+
+// If we still don't know the crest, calibrate now.
+void calibrateCrestIfNeeded() {
+  if (crestCm != CREST_NOT_SAVED) {
+    return;   // already known
+  }
+
+  DEBUG_SERIAL.println("No crest distance saved yet. Calibrating...");
+  DEBUG_SERIAL.println("(This assumes the water is exactly at the dam crest right now.)");
+
+  float measuredCm = measureCrestCm();
+  if (measuredCm == DISTANCE_READ_FAILED) {
+    DEBUG_SERIAL.println("!! Calibration failed: no good distance readings. Will try again next time.");
+    return;
+  }
+
+  crestCm = measuredCm;
+  DEBUG_SERIAL.print("Calibrated crest distance: ");
+  DEBUG_SERIAL.print(crestCm, 1);
+  DEBUG_SERIAL.println(" cm");
+
+  if (!notecardSaveCrestCm(crestCm)) {
+    // We still use it until the next reboot, and then calibrate again.
+    DEBUG_SERIAL.println("!! Could not save the crest distance in the Notecard.");
+  }
+}
+
+
+// ---------------------------------------------------------------------------
 // Step 1: GET the data
 // ---------------------------------------------------------------------------
 
@@ -61,9 +172,15 @@ void readDistance(WaterReading &reading) {
   reading.distanceOk = true;
   reading.distanceCm = distanceCm;
 
+  // We can only work out the level once we know where the crest is.
+  if (crestCm == CREST_NOT_SAVED) {
+    return;
+  }
+
   // The sensor measures DOWN to the water. The closer the water, the
   // higher it is. Positive = above the dam crest, negative = below it.
-  reading.levelCm = SENSOR_TO_CREST_CM - distanceCm;
+  reading.levelOk = true;
+  reading.levelCm = crestCm - distanceCm;
 }
 
 
@@ -103,6 +220,7 @@ WaterReading takeReading() {
   WaterReading reading;
   reading.distanceOk = false;
   reading.distanceCm = 0;
+  reading.levelOk = false;
   reading.levelCm = 0;
   reading.temperatureOk = false;
   reading.temperatureC = 0;
@@ -119,14 +237,20 @@ WaterReading takeReading() {
 
 
 void printReading(const WaterReading &reading) {
-  DEBUG_SERIAL.print("level: ");
+  DEBUG_SERIAL.print("distance: ");
   if (reading.distanceOk) {
-    DEBUG_SERIAL.print(reading.levelCm, 1);
-    DEBUG_SERIAL.print(" cm (distance ");
     DEBUG_SERIAL.print(reading.distanceCm, 1);
-    DEBUG_SERIAL.print(" cm)");
+    DEBUG_SERIAL.print(" cm");
   } else {
     DEBUG_SERIAL.print("FAILED");
+  }
+
+  DEBUG_SERIAL.print("   level: ");
+  if (reading.levelOk) {
+    DEBUG_SERIAL.print(reading.levelCm, 1);
+    DEBUG_SERIAL.print(" cm");
+  } else {
+    DEBUG_SERIAL.print("unknown");
   }
 
   DEBUG_SERIAL.print("   temp: ");
@@ -166,8 +290,8 @@ void saveReading(const WaterReading &reading) {
 
 
 void checkForHighWater(const WaterReading &reading) {
-  // No distance = no idea how high the water is, so don't change anything.
-  if (!reading.distanceOk) {
+  // No level = no idea how high the water is, so don't change anything.
+  if (!reading.levelOk) {
     return;
   }
 
@@ -193,6 +317,9 @@ void checkForHighWater(const WaterReading &reading) {
 void doOneSample() {
   DEBUG_SERIAL.println();
   DEBUG_SERIAL.println("--- Taking a reading ---");
+
+  loadCrestFromNotecard();                // saved or cloud value, if any
+  calibrateCrestIfNeeded();               // first boot only
 
   WaterReading reading = takeReading();   // step 1: get
   printReading(reading);
