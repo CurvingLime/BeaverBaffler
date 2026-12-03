@@ -37,15 +37,14 @@ arduino-cli core install STMicroelectronics:stm32      # needs version 2.9.0 or 
 arduino-cli lib install "Blues Wireless Notecard"      # note-arduino
 arduino-cli lib install "OneWire"
 arduino-cli lib install "DallasTemperature"
-# Later, for deep sleep:
-# arduino-cli lib install "STM32duino Low Power"
+arduino-cli lib install "STM32duino Low Power"         # deep sleep (also installs STM32duino RTC)
 ```
 
 Check it:
 
 ```bash
 arduino-cli core list          # STMicroelectronics:stm32 >= 2.9.0
-arduino-cli lib list           # Blues Wireless Notecard, OneWire, DallasTemperature
+arduino-cli lib list           # Blues Wireless Notecard, OneWire, DallasTemperature, STM32duino Low Power, STM32duino RTC
 ```
 
 ### Using Arduino IDE 2 instead
@@ -71,6 +70,8 @@ cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
 | `SYNC_INTERVAL_MIN` | How often the Notecard uploads saved readings. Default `60` (use `5` on the bench) |
 | `INBOUND_SYNC_MIN` | How often the Notecard checks for messages from the cloud. Default `720` |
 | `USE_PERIODIC_SYNC` | `false` = `continuous` mode (bench), `true` = `periodic` mode (field) |
+| `USE_DEEP_SLEEP` | `true` = the STM32 deep-sleeps between readings (field). The serial monitor stops after the first reading. `false` = stay awake (bench) |
+| `POWER_OFF_SENSORS` | `true` = switch the sensors' power (`3V3_OUT`) off between readings. Default `true` |
 | `BATTERY_CONNECTED` | `true` if the LiPo is in the JST jack. `false` on USB only, so no fake battery voltage is sent |
 | `SHOW_NOTECARD_TRAFFIC` | `true` prints every Notecard request and response to the serial monitor |
 
@@ -127,6 +128,8 @@ arduino-cli board list                                  # find the port, e.g. /d
 arduino-cli monitor -p <port> -c baudrate=115200
 ```
 
+With `USE_DEEP_SLEEP true`, the port disappears when the board goes to sleep after its first reading. That's normal. Uploading still works, because `BOOT` + `RST` starts the bootloader whether the program is asleep or not.
+
 ## 7. Talking to the Notecard directly (optional)
 
 Flip the DIP switch to `NC` and USB-C connects to the Notecard instead. Use the in-browser terminal at <https://dev.blues.io/terminal> to send JSON requests like `{"req":"card.version"}`. Flip it back to `HST` to flash the STM32.
@@ -149,10 +152,44 @@ jobs:
           arduino-cli config add board_manager.additional_urls https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
           arduino-cli core update-index
           arduino-cli core install STMicroelectronics:stm32
-          arduino-cli lib install "Blues Wireless Notecard" "OneWire" "DallasTemperature"
+          arduino-cli lib install "Blues Wireless Notecard" "OneWire" "DallasTemperature" "STM32duino Low Power"
           cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
           arduino-cli compile --fqbn "STMicroelectronics:stm32:Blues:pnum=CYGNET,usb=CDCgen" firmware/beaver_baffler
 ```
+
+## 9. Over-the-air update
+
+The Notecard can install new firmware on the STM32 by itself. See [software.md](software.md#over-the-air-updates) for how it works. The firmware turns this on at every boot, so there's nothing to set up on the board.
+
+**One-time:** install the Notecard CLI (it also installs the Notehub CLI):
+
+```bash
+brew install --cask blues/note-cli/note-cli
+```
+
+Windows and Linux: download it from <https://github.com/blues/note-cli/releases>, or see <https://dev.blues.io/tools-and-sdks/notecard-cli/>.
+
+**Each update:**
+
+1. Build to a folder, with the `config.h` settings you want on the box (for example field timing and `USE_DEEP_SLEEP true`):
+
+```bash
+arduino-cli compile --fqbn "$FQBN" --output-dir build/beaver_baffler firmware/beaver_baffler
+```
+
+2. Wrap the `.bin` for the Notecard. `0x8000000` is where the STM32's program starts in flash. Give the file a name with the version in it, because Notehub uses the file name to tell versions apart:
+
+```bash
+notecard -output beaver_baffler-v1.1.binpack -binpack stm32 0x8000000:build/beaver_baffler/beaver_baffler.ino.bin
+```
+
+   Use the `.bin` file, never the `.elf`. With an `.elf` the command still works, but the board won't start after the update.
+
+3. In Notehub: **Firmware → Upload firmware**, choose the `.binpack` file, and enter a version number (required).
+4. **Devices → Host Firmware** tab → select the box → **Update** → pick the version → **Apply**.
+5. Watch the **Status** on the Host Firmware tab until it says **Completed**. Then check that new `data.qo` events still arrive.
+
+The Notecard only starts the download at its next inbound sync, so on the field timing it can take up to 12 hours.
 
 ## References
 

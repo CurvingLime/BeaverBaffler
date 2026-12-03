@@ -39,6 +39,11 @@ void levelSensorBegin() {
 }
 
 
+void levelSensorEnd() {
+  SENSOR_SERIAL.end();
+}
+
+
 // Wait for one byte from the sensor. Returns -1 if none arrives in time.
 static int readSensorByte(unsigned long timeoutMs) {
   unsigned long startMs = millis();
