@@ -61,6 +61,8 @@ cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
 
 `config.h` is in `.gitignore` and must never be committed.
 
+The defaults in `config.example.h` are the settings for the dam. For bench testing, use the bench values below, so the serial monitor keeps working and data shows up within minutes.
+
 | Setting | Meaning |
 | --- | --- |
 | `PRODUCT_UID` | From notehub.io → your project, e.g. `com.gmail.someone:beaverbaffler`. See [notehub.md](notehub.md) |
@@ -69,8 +71,8 @@ cp firmware/beaver_baffler/config.example.h firmware/beaver_baffler/config.h
 | `SAMPLE_INTERVAL_MIN` | How often to measure. Default `15` (use `1` on the bench) |
 | `SYNC_INTERVAL_MIN` | How often the Notecard uploads saved readings. Default `60` (use `5` on the bench) |
 | `INBOUND_SYNC_MIN` | How often the Notecard checks for messages from the cloud. Default `720` |
-| `USE_PERIODIC_SYNC` | `false` = `continuous` mode (bench), `true` = `periodic` mode (field) |
-| `USE_DEEP_SLEEP` | `true` = the STM32 deep-sleeps between readings (field). The serial monitor stops after the first reading. `false` = stay awake (bench) |
+| `USE_PERIODIC_SYNC` | `false` = `continuous` mode (bench), `true` = `periodic` mode (field). Default `true` |
+| `USE_DEEP_SLEEP` | `true` = the STM32 deep-sleeps between readings (field). The serial monitor stops after the first reading. `false` = stay awake (bench). Default `true` |
 | `POWER_OFF_SENSORS` | `true` = switch the sensors' power (`3V3_OUT`) off between readings. Default `true` |
 | `BATTERY_CONNECTED` | `true` if the LiPo is in the JST jack. `false` on USB only, so no fake battery voltage is sent |
 | `SHOW_NOTECARD_TRAFFIC` | `true` prints every Notecard request and response to the serial monitor |

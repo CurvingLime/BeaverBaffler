@@ -55,7 +55,7 @@ In `config.h`, paste the ProductUID between the quotes:
 
 There's no "add device" button in Notehub. The Notecard joins the project **by itself** the first time it connects with our ProductUID.
 
-1. In `config.h`, use the bench settings: `USE_PERIODIC_SYNC false`, `SAMPLE_INTERVAL_MIN 1` and `SYNC_INTERVAL_MIN 5`.
+1. In `config.h`, use the bench settings: `USE_PERIODIC_SYNC false`, `USE_DEEP_SLEEP false`, `SAMPLE_INTERVAL_MIN 1` and `SYNC_INTERVAL_MIN 5`. (The file starts with the settings for the dam.)
 2. Make sure the cellular antenna is attached.
 3. Verify and upload the main program (`beaver_baffler.ino`).
 4. Open the Serial Monitor at 115200 baud. You should **not** see any line starting with `!!`.

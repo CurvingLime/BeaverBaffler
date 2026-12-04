@@ -6,6 +6,10 @@
 // the values in config.h. config.h is NOT saved to git (it's in .gitignore),
 // so your real Product UID stays private.
 //
+// The values here are the ones the box uses AT THE DAM. For testing at your
+// desk, change the settings marked "Bench testing" in the tables below, so
+// the Serial Monitor keeps working and you don't wait an hour for data.
+//
 // When you add a new setting, add it here too, so everyone gets it.
 
 #ifndef CONFIG_H
@@ -63,7 +67,7 @@
 //         on the bench, but uses much more battery.
 // true  = "periodic" mode: the Notecard only connects when it has to upload.
 //         Use this at the dam.
-#define USE_PERIODIC_SYNC false
+#define USE_PERIODIC_SYNC true
 
 // ---------------------------------------------------------------------------
 // Saving power
@@ -78,7 +82,7 @@
 // true  = the STM32 goes into deep sleep between readings. Saves the most
 //         battery, but the USB serial monitor stops after the first reading.
 // false = the STM32 stays awake and waits. Use this while debugging.
-#define USE_DEEP_SLEEP false
+#define USE_DEEP_SLEEP true
 
 // true  = switch the sensors' power (3V3_OUT) off between readings, and on
 //         again a couple of seconds before each reading.
